@@ -12,6 +12,14 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # CodeQL's init step writes a version-tagged config that analyze reads back,
+    # so a split bump hard-fails with "Loaded a configuration file for version
+    # X, but running version Y". Group all github/codeql-action/* steps
+    # (init, analyze, upload-sarif) so they move in lockstep in one PR.
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action*"
     # Actions are pinned to full commit SHAs; a major bump needs a manual
     # review of the new action, not an automatic PR.
     ignore:
