@@ -193,6 +193,7 @@ test('CLI verify-provenance succeeds against a local registry with a structural-
   assert.equal(human.code, 0, human.stderr)
   assert.match(human.stdout, /^OK provenance demo-plugin@1\.2\.3 \(https:\/\/slsa\.dev\/provenance\/v1;/)
   assert.match(human.stdout, /metadata match only, sigstore NOT verified/)
+  assert.match(human.stdout, /\[WARNING\] UNVERIFIED CRYPTOGRAPHICALLY \(cryptoVerified: false\)/)
   assert.equal(human.stderr, '')
 })
 

@@ -7,11 +7,16 @@
  * `TESTATUM_KEY` only and is never printed, logged or written into an artifact.
  */
 import { readFile, writeFile } from 'node:fs/promises'
+import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
+  ALG_ED25519,
   attachSignature,
+  isDeprecatedSignatureAlg,
+  normalizeManifestPath,
   revokeCard,
   signCard,
+  signCardEd25519,
   verifyCard,
   verifyCardIntegrity,
 } from './core.js'
@@ -24,14 +29,14 @@ const USAGE = `testatum-attest ${VERSION} - HMAC-signed trust cards for plugin a
 
 Usage:
   testatum-attest sign <card.json> --out <signed.json> [--key-id <id>]
-  testatum-attest verify <signed.json> [--revocations <list.json>] [--json]
+  testatum-attest verify <signed.json> [--root <dir>] [--card-only] [--revocations <list.json>] [--json]
   testatum-attest revoke <signed.json> --reason <text> [--out <record.json>] [--revoked-at <iso>]
   testatum-attest verify-provenance <name>@<version> [--repo <owner/repo>] [--commit <sha>] [--json]
   testatum-attest verify-sigstore <bundle.json> --identity <uri> --issuer <issuer> [--json]
 
 Commands:
   sign    Add an HMAC-SHA256 signature; refuses a card whose hash manifest is invalid.
-  verify  Recompute the root hash, verify the signature, and optionally check revocations.
+  verify  Verify the signature, root hash, revocations, and on-disk files (default; use --card-only to skip disk checks).
   revoke  Emit a revocation record (stdout unless --out is given).
   verify-provenance  Check the npm provenance attestation for a published package.
   verify-sigstore    Verify a Sigstore bundle with a pinned Fulcio identity/issuer.
@@ -41,6 +46,8 @@ Options:
   -V, --version          Show version.
       --json             Machine-readable output where applicable.
       --out <file>       Output file (required for sign; optional for revoke).
+      --root <dir>       Artifact root directory for on-disk verification (verify only; default: card directory).
+      --card-only        Skip on-disk file hash verification (verify only; metadata/signature check only).
       --reason <text>    Why the card is revoked (required for revoke).
       --revocations <file>  JSON array or { "revocations": [...] } for verify.
       --key-id <id>      Optional key id recorded in the signature (sign only).
@@ -182,7 +189,6 @@ async function runSign(values, positionals) {
   if (typeof values.out !== 'string' || values.out.trim().length === 0) {
     fail('sign requires --out <signed.json>')
   }
-  const secret = readKey()
   const card = await readJson(file, 'card')
   const integrity = verifyCardIntegrity(card)
   if (!integrity.ok) {
@@ -190,7 +196,17 @@ async function runSign(values, positionals) {
   }
 
   const keyId = optionalKeyId(values)
-  const signature = signCard(card, keyId === undefined ? secret : { secret, keyId })
+  let signature
+  if (typeof values['private-key'] === 'string' && values['private-key'].trim().length > 0) {
+    const pem = await readFile(values['private-key'], 'utf8')
+    signature = signCardEd25519(card, keyId === undefined ? pem : { privateKey: pem, keyId })
+  } else {
+    const secret = readKey()
+    signature = signCard(card, keyId === undefined ? secret : { secret, keyId })
+    if (!values.json && !values.quiet && process.env.DSH_NO_DEPRECATION !== '1') {
+      console.error('warning: hmac-sha256 signing is deprecated; prefer Ed25519 (--private-key <pem>)')
+    }
+  }
   const signed = attachSignature(card, signature)
   await writeJson(/** @type {string} */ (values.out), signed)
 
@@ -212,13 +228,64 @@ async function runSign(values, positionals) {
 }
 
 /**
+ * Read on-disk artifact bytes for every path listed in `card.files` relative
+ * to `rootDir`, preventing path traversal outside `rootDir`.
+ *
+ * @param {unknown} card
+ * @param {string} rootDir
+ * @returns {Promise<{ files: Array<{ path: string, content: Buffer }>, pathErrors: string[] }>}
+ */
+async function readDiskFilesForCard(card, rootDir) {
+  /** @type {Array<{ path: string, content: Buffer }>} */
+  const files = []
+  /** @type {string[]} */
+  const pathErrors = []
+  if (card === null || typeof card !== 'object' || !Array.isArray(card.files)) {
+    return { files, pathErrors }
+  }
+  const resolvedRoot = resolve(rootDir)
+  const seen = new Set()
+  for (const entry of card.files) {
+    if (entry === null || typeof entry !== 'object' || typeof entry.path !== 'string') continue
+    let normalized
+    try {
+      normalized = normalizeManifestPath(entry.path)
+    } catch {
+      continue
+    }
+    if (seen.has(normalized)) continue
+    seen.add(normalized)
+    if (isAbsolute(normalized) || normalized.startsWith('/')) {
+      pathErrors.push(`file-path-outside-root:${normalized}`)
+      continue
+    }
+    const targetPath = resolve(resolvedRoot, normalized)
+    const rel = relative(resolvedRoot, targetPath)
+    if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
+      pathErrors.push(`file-path-outside-root:${normalized}`)
+      continue
+    }
+    try {
+      const content = await readFile(targetPath)
+      files.push({ path: normalized, content })
+    } catch (error) {
+      if (error && typeof error === 'object' && error.code === 'ENOENT') {
+        // Let verifyFiles emit canonical `file-missing:<path>`.
+        continue
+      }
+      pathErrors.push(`file-read-error:${normalized}`)
+    }
+  }
+  return { files, pathErrors }
+}
+
+/**
  * @param {Record<string, unknown>} values
  * @param {string[]} positionals
  * @returns {Promise<void>}
  */
 async function runVerify(values, positionals) {
   const file = requireFile(positionals, 'verify')
-  const secret = readKey()
   const card = await readJson(file, 'signed card')
 
   let revocations
@@ -226,22 +293,60 @@ async function runVerify(values, positionals) {
     revocations = await readJson(values.revocations, 'revocation list')
   }
 
-  const result = verifyCard(card, { secret, revocations })
+  const cardOnly = values['card-only'] === true
+  let diskFiles
+  /** @type {string[]} */
+  let pathErrors = []
+  let rootDir = null
+  if (!cardOnly) {
+    rootDir = typeof values.root === 'string' && values.root.trim().length > 0
+      ? resolve(values.root)
+      : dirname(resolve(file))
+    const disk = await readDiskFilesForCard(card, rootDir)
+    diskFiles = disk.files
+    pathErrors = disk.pathErrors
+  }
+
+  const cardAlg = card !== null && typeof card === 'object' && card.signature && typeof card.signature === 'object'
+    ? card.signature.alg
+    : undefined
+  /** @type {{ secret?: string, publicKey?: string, revocations?: unknown, files?: Array<{ path: string, content: Buffer }> }} */
+  const verifyOpts = { revocations, files: diskFiles }
+  if (typeof values['public-key'] === 'string' && values['public-key'].trim().length > 0) {
+    verifyOpts.publicKey = await readFile(values['public-key'], 'utf8')
+  } else if (cardAlg === ALG_ED25519) {
+    fail('Ed25519 card verification requires --public-key <pem>')
+  } else {
+    verifyOpts.secret = readKey()
+  }
+
+  const baseResult = verifyCard(card, verifyOpts)
+  const reasons = [...new Set([...baseResult.reasons, ...pathErrors])]
+  const ok = baseResult.ok && pathErrors.length === 0
+  const deprecatedHmac = isDeprecatedSignatureAlg(card)
+  const warnings = deprecatedHmac ? ['signature-alg-deprecated:hmac-sha256'] : []
   const summary = {
     command: 'verify',
-    ok: result.ok,
-    reasons: result.reasons,
+    ok,
+    reasons,
+    ...(warnings.length > 0 ? { warnings } : {}),
+    diskVerified: !cardOnly,
+    ...(rootDir !== null ? { rootDir } : {}),
     ...cardSummary(card),
+  }
+
+  if (deprecatedHmac && !values.json && !values.quiet && process.env.DSH_NO_DEPRECATION !== '1') {
+    console.error('warning: legacy hmac-sha256 signature verified for backward compatibility; migrate to ed25519')
   }
 
   if (values.json) {
     console.log(JSON.stringify(summary, null, 2))
-  } else if (result.ok) {
+  } else if (ok) {
     console.log(`OK ${summary.name}@${summary.version} rootHash=${summary.rootHash}`)
   } else {
-    console.log(`FAIL ${file}: ${result.reasons.join(', ')}`)
+    console.log(`FAIL ${file}: ${reasons.join(', ')}`)
   }
-  if (!result.ok) process.exitCode = 1
+  if (!ok) process.exitCode = 1
 }
 
 /**
@@ -351,6 +456,9 @@ async function runVerifyProvenance(values, positionals) {
     fail(`provenance check failed: ${error.message}`, 2)
   }
 
+  const cryptoWarning =
+    'UNVERIFIED CRYPTOGRAPHICALLY (cryptoVerified: false): metadata match only; ' +
+    "Sigstore signature was NOT verified. Run 'verify-sigstore' or 'npm audit signatures'."
   const summary = {
     command: 'verify-provenance',
     ok: result.ok,
@@ -359,6 +467,7 @@ async function runVerifyProvenance(values, positionals) {
     reasons: result.reasons,
     warnings: result.warnings,
     cryptoVerified: false,
+    cryptoWarning,
     boundary: VERIFICATION_BOUNDARY,
     url: result.attestation.url ?? null,
     predicateType: result.attestation.predicateType ?? null,
@@ -372,6 +481,11 @@ async function runVerifyProvenance(values, positionals) {
     console.error(`warning: ${warning}`)
   }
 
+  const useRedAnsi = Boolean(process.stdout.isTTY) && process.env.NO_COLOR === undefined
+  const banner = useRedAnsi
+    ? `\x1b[1;31m[WARNING] ${cryptoWarning}\x1b[0m`
+    : `[WARNING] ${cryptoWarning}`
+
   if (values.json) {
     console.log(JSON.stringify(summary, null, 2))
   } else if (result.ok) {
@@ -379,8 +493,10 @@ async function runVerifyProvenance(values, positionals) {
       `OK provenance ${name}@${version} (${summary.predicateType}; ` +
         'metadata match only, sigstore NOT verified)',
     )
+    console.log(banner)
   } else {
     console.log(`FAIL provenance ${name}@${version}: ${result.reasons.join(', ')}`)
+    console.log(banner)
   }
   if (!result.ok) process.exitCode = 1
 }
@@ -490,7 +606,12 @@ async function main(argv) {
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'V' },
         json: { type: 'boolean' },
+        quiet: { type: 'boolean', short: 'q' },
         out: { type: 'string' },
+        root: { type: 'string' },
+        'card-only': { type: 'boolean' },
+        'private-key': { type: 'string' },
+        'public-key': { type: 'string' },
         reason: { type: 'string' },
         revocations: { type: 'string' },
         'key-id': { type: 'string' },

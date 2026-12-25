@@ -52,14 +52,27 @@
  * @property {string[]} reasons
  */
 
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
+import {
+  createHash,
+  createHmac,
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+  sign as cryptoSign,
+  timingSafeEqual,
+  verify as cryptoVerify,
+} from 'node:crypto'
 
 /** Card schema id written by this package. */
 export const SCHEMA = 'testatum/v1'
 /** Revocation record schema id written by this package. */
 export const REVOCATION_SCHEMA = 'testatum/revocation/v1'
-/** The only signature algorithm implemented in this MVP. */
-export const ALG = 'hmac-sha256'
+/** Legacy symmetric signature algorithm (kept for backward-compatible verification). */
+export const ALG_HMAC = 'hmac-sha256'
+/** Preferred asymmetric signature algorithm. */
+export const ALG_ED25519 = 'ed25519'
+/** Legacy alias kept for backward compatibility. */
+export const ALG = ALG_HMAC
 
 const SHA256_HEX = /^[0-9a-f]{64}$/
 
@@ -199,6 +212,29 @@ function requireSha256Hex(value, field) {
 }
 
 /**
+ * Normalise a manifest file path to canonical POSIX `/` separators so
+ * Windows and Linux produce identical manifests and `rootHash` values.
+ *
+ * @param {string} filePath
+ * @param {string} [field]
+ * @returns {string}
+ */
+export function normalizeManifestPath(filePath, field = 'path') {
+  const raw = requireNonEmptyString(filePath, field)
+  if (raw.includes('\0')) {
+    throw new TypeError(`${field} must not contain NUL bytes`)
+  }
+  const posix = raw
+    .replace(/\\/g, '/')
+    .replace(/\/+/g, '/')
+    .replace(/^(?:\.\/)+/, '')
+  if (posix.trim().length === 0) {
+    throw new TypeError(`${field} must be a non-empty string`)
+  }
+  return posix
+}
+
+/**
  * Normalise one declared file to the manifest shape:
  * `{ path, sha256, size }`.
  *
@@ -210,10 +246,7 @@ function normalizeFileEntry(entry, index) {
   if (!isPlainObject(entry)) {
     throw new TypeError(`files[${index}] must be a plain object`)
   }
-  const path = requireNonEmptyString(entry.path, `files[${index}].path`)
-  if (path.includes('\0')) {
-    throw new TypeError(`files[${index}].path must not contain NUL bytes`)
-  }
+  const path = normalizeManifestPath(entry.path, `files[${index}].path`)
 
   const hasContent = Object.prototype.hasOwnProperty.call(entry, 'content')
   const hasDigest = Object.prototype.hasOwnProperty.call(entry, 'sha256')
@@ -371,14 +404,84 @@ function requireSecret(secret) {
 }
 
 /**
- * HMAC-SHA256 sign a card. The secret is supplied by the caller and is never
- * read from the environment or written into the returned signature.
+ * Generate a fresh Ed25519 key pair in PEM format (SPKI public, PKCS#8 private).
+ *
+ * @returns {{ publicKey: string, privateKey: string }}
+ */
+export function generateEd25519KeyPair() {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519', {
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  })
+  return { publicKey, privateKey }
+}
+
+/**
+ * Return true when a card carries a deprecated signature algorithm (HMAC-SHA256).
+ *
+ * @param {unknown} card
+ * @returns {boolean}
+ */
+export function isDeprecatedSignatureAlg(card) {
+  return (
+    isPlainObject(card) &&
+    isPlainObject(card.signature) &&
+    card.signature.alg === ALG_HMAC
+  )
+}
+
+/**
+ * Sign a card with an Ed25519 private key (PEM string, Buffer/Uint8Array, or KeyObject).
  *
  * @param {Card | Record<string, unknown>} card
- * @param {string | Uint8Array | { secret: string | Uint8Array, keyId?: string }} secretOrOptions
+ * @param {string | Uint8Array | import('node:crypto').KeyObject | { privateKey: string | Uint8Array | import('node:crypto').KeyObject, keyId?: string }} privateKeyOrOptions
+ * @returns {Signature}
+ */
+export function signCardEd25519(card, privateKeyOrOptions) {
+  let rawKey
+  let keyId
+  if (isPlainObject(privateKeyOrOptions) && 'privateKey' in privateKeyOrOptions) {
+    rawKey = privateKeyOrOptions.privateKey
+    keyId = privateKeyOrOptions.keyId
+  } else {
+    rawKey = privateKeyOrOptions
+  }
+  if (rawKey === undefined || rawKey === null) {
+    throw new TypeError('signCardEd25519: privateKey is required')
+  }
+  let keyObj
+  try {
+    keyObj = createPrivateKey(/** @type {any} */ (rawKey))
+  } catch (error) {
+    throw new TypeError(
+      `signCardEd25519: invalid privateKey (${error instanceof Error ? error.message : String(error)})`,
+    )
+  }
+  if (keyObj.asymmetricKeyType !== 'ed25519') {
+    throw new TypeError(`signCardEd25519: expected ed25519 key, got ${keyObj.asymmetricKeyType ?? 'unknown'}`)
+  }
+  const payload = Buffer.from(signaturePayload(card), 'utf8')
+  const sig = cryptoSign(null, payload, keyObj).toString('base64')
+  /** @type {Signature} */
+  const signature = { alg: ALG_ED25519, sig }
+  if (keyId !== undefined && keyId !== null) {
+    signature.keyId = requireNonEmptyString(keyId, 'keyId')
+  }
+  return signature
+}
+
+/**
+ * Sign a card. Supports Ed25519 when `{ privateKey }` is supplied, or legacy
+ * HMAC-SHA256 when a shared `secret` is supplied.
+ *
+ * @param {Card | Record<string, unknown>} card
+ * @param {string | Uint8Array | { secret?: string | Uint8Array, privateKey?: string | Uint8Array | import('node:crypto').KeyObject, keyId?: string }} secretOrOptions
  * @returns {Signature}
  */
 export function signCard(card, secretOrOptions) {
+  if (isPlainObject(secretOrOptions) && secretOrOptions.privateKey !== undefined) {
+    return signCardEd25519(card, /** @type {any} */ (secretOrOptions))
+  }
   const { secret, keyId } = normalizeSignOptions(secretOrOptions)
   const key = requireSecret(secret)
   const sig = createHmac('sha256', key)
@@ -386,7 +489,7 @@ export function signCard(card, secretOrOptions) {
     .digest('hex')
 
   /** @type {Signature} */
-  const signature = { alg: ALG, sig }
+  const signature = { alg: ALG_HMAC, sig }
   if (keyId !== undefined && keyId !== null) {
     signature.keyId = requireNonEmptyString(keyId, 'keyId')
   }
@@ -467,6 +570,10 @@ export function verifyCardIntegrity(card) {
       continue
     }
     const path = entry.path
+    if (path.includes('\\')) {
+      reasons.push(`file-path-non-posix:${path}`)
+      filesOk = false
+    }
     if (seen.has(path)) {
       reasons.push(`file-duplicate:${path}`)
       filesOk = false
@@ -545,8 +652,8 @@ export function verifyFiles(card, entries) {
 
   const expected = new Map()
   for (const file of card.files) {
-    if (isPlainObject(file) && typeof file.path === 'string') {
-      expected.set(file.path, file)
+    if (isPlainObject(file) && typeof file.path === 'string' && file.path.trim().length > 0 && !file.path.includes('\0')) {
+      expected.set(normalizeManifestPath(file.path), file)
     }
   }
 
@@ -591,6 +698,8 @@ export function verifyFiles(card, entries) {
 export function verifyCard(card, secretOrOptions = {}) {
   /** @type {string | Uint8Array | undefined} */
   let secret
+  /** @type {string | Uint8Array | import('node:crypto').KeyObject | undefined} */
+  let publicKey
   /** @type {unknown} */
   let revocations
   /** @type {FileInput[] | undefined} */
@@ -599,6 +708,7 @@ export function verifyCard(card, secretOrOptions = {}) {
     secret = secretOrOptions
   } else if (isPlainObject(secretOrOptions)) {
     secret = /** @type {string | Uint8Array | undefined} */ (secretOrOptions.secret)
+    publicKey = /** @type {any} */ (secretOrOptions.publicKey)
     revocations = secretOrOptions.revocations
     files = /** @type {FileInput[] | undefined} */ (secretOrOptions.files)
   } else {
@@ -610,16 +720,36 @@ export function verifyCard(card, secretOrOptions = {}) {
   const reasons = [...integrity.reasons]
 
   const signature = isPlainObject(card) ? card.signature : undefined
+  /** @type {'none' | 'hmac' | 'ed25519'} */
+  let sigMode = 'none'
   let signatureCanBeChecked = false
+  /** @type {Buffer | null} */
+  let ed25519SigBytes = null
   if (!isPlainObject(signature)) {
     reasons.push(signature === undefined ? 'signature-missing' : 'signature-invalid')
   } else {
-    if (signature.alg !== ALG) {
-      reasons.push('signature-alg-unsupported')
-    } else if (typeof signature.sig !== 'string' || !SHA256_HEX.test(signature.sig)) {
-      reasons.push('signature-malformed')
+    if (signature.alg === ALG_ED25519) {
+      sigMode = 'ed25519'
+      if (typeof signature.sig !== 'string' || signature.sig.trim().length === 0) {
+        reasons.push('signature-malformed')
+      } else {
+        const decoded = Buffer.from(signature.sig, 'base64')
+        if (decoded.length !== 64 || decoded.toString('base64') !== signature.sig.trim()) {
+          reasons.push('signature-malformed')
+        } else {
+          ed25519SigBytes = decoded
+          signatureCanBeChecked = true
+        }
+      }
+    } else if (signature.alg === ALG_HMAC) {
+      sigMode = 'hmac'
+      if (typeof signature.sig !== 'string' || !SHA256_HEX.test(signature.sig)) {
+        reasons.push('signature-malformed')
+      } else {
+        signatureCanBeChecked = true
+      }
     } else {
-      signatureCanBeChecked = true
+      reasons.push('signature-alg-unsupported')
     }
     if (
       signature.keyId !== undefined &&
@@ -629,29 +759,54 @@ export function verifyCard(card, secretOrOptions = {}) {
     }
   }
 
-  /** @type {'ok' | 'missing' | 'invalid'} */
-  let secretState = 'ok'
-  if (secret === undefined || secret === null) {
-    secretState = 'missing'
-  } else if (typeof secret === 'string') {
-    secretState = secret.trim().length === 0 ? 'missing' : 'ok'
-  } else if (secret instanceof Uint8Array) {
-    secretState = secret.length === 0 ? 'missing' : 'ok'
-  } else {
-    secretState = 'invalid'
-  }
-  if (secretState !== 'ok') {
-    reasons.push(secretState === 'invalid' ? 'secret-invalid' : 'secret-missing')
-  } else if (signatureCanBeChecked) {
-    try {
-      const expected = createHmac('sha256', /** @type {string | Uint8Array} */ (secret))
-        .update(signaturePayload(card), 'utf8')
-        .digest('hex')
-      if (!timingSafeEqualHex(expected, /** @type {string} */ (signature?.sig))) {
-        reasons.push('signature-mismatch')
+  if (sigMode === 'ed25519') {
+    if (publicKey === undefined || publicKey === null || (typeof publicKey === 'string' && publicKey.trim().length === 0)) {
+      reasons.push('publicKey-missing')
+    } else {
+      let keyObj
+      try {
+        keyObj = createPublicKey(/** @type {any} */ (publicKey))
+      } catch {
+        keyObj = null
       }
-    } catch {
-      reasons.push('card-not-canonicalizable')
+      if (!keyObj || keyObj.asymmetricKeyType !== 'ed25519') {
+        reasons.push('publicKey-invalid')
+      } else if (signatureCanBeChecked && ed25519SigBytes !== null) {
+        try {
+          const payload = Buffer.from(signaturePayload(card), 'utf8')
+          if (!cryptoVerify(null, payload, keyObj, ed25519SigBytes)) {
+            reasons.push('signature-mismatch')
+          }
+        } catch {
+          reasons.push('card-not-canonicalizable')
+        }
+      }
+    }
+  } else {
+    /** @type {'ok' | 'missing' | 'invalid'} */
+    let secretState = 'ok'
+    if (secret === undefined || secret === null) {
+      secretState = 'missing'
+    } else if (typeof secret === 'string') {
+      secretState = secret.trim().length === 0 ? 'missing' : 'ok'
+    } else if (secret instanceof Uint8Array) {
+      secretState = secret.length === 0 ? 'missing' : 'ok'
+    } else {
+      secretState = 'invalid'
+    }
+    if (secretState !== 'ok') {
+      reasons.push(secretState === 'invalid' ? 'secret-invalid' : 'secret-missing')
+    } else if (signatureCanBeChecked) {
+      try {
+        const expected = createHmac('sha256', /** @type {string | Uint8Array} */ (secret))
+          .update(signaturePayload(card), 'utf8')
+          .digest('hex')
+        if (!timingSafeEqualHex(expected, /** @type {string} */ (signature?.sig))) {
+          reasons.push('signature-mismatch')
+        }
+      } catch {
+        reasons.push('card-not-canonicalizable')
+      }
     }
   }
 
