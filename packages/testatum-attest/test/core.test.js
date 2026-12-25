@@ -3,16 +3,22 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import {
   ALG,
+  ALG_ED25519,
+  ALG_HMAC,
   REVOCATION_SCHEMA,
   SCHEMA,
   attachSignature,
   canonicalJson,
   createCard,
+  generateEd25519KeyPair,
   hashFiles,
+  isDeprecatedSignatureAlg,
   isRevoked,
+  normalizeManifestPath,
   revokeCard,
   sha256Hex,
   signCard,
+  signCardEd25519,
   verifyCard,
   verifyCardIntegrity,
   verifyFiles,
@@ -311,7 +317,7 @@ test('wrong, missing or malformed signature material fails closed', () => {
   assert.ok(malformedResult.reasons.includes('signature-malformed'))
 
   const unsupported = structuredClone(signed)
-  unsupported.signature.alg = 'ed25519'
+  unsupported.signature.alg = 'rsa-pss-sha512'
   const unsupportedResult = verifyCard(unsupported, SECRET)
   assert.equal(unsupportedResult.ok, false)
   assert.ok(unsupportedResult.reasons.includes('signature-alg-unsupported'))
@@ -446,4 +452,68 @@ test('sha256Hex uses UTF-8 for strings and raw bytes for Uint8Array views', () =
     sha256Hex(view),
     createHash('sha256').update(Buffer.from([0x01, 0x02])).digest('hex'),
   )
+})
+
+test('normalizeManifestPath produces identical POSIX paths and rootHash across Windows and Linux', () => {
+  assert.equal(normalizeManifestPath('src\\nested\\a.js'), 'src/nested/a.js')
+  assert.equal(normalizeManifestPath('./src//a.js'), 'src/a.js')
+
+  const winFiles = [
+    { path: 'src\\b.js', content: 'console.log("b")\n' },
+    { path: '.\\src\\a.js', content: 'export const a = 1\n' },
+  ]
+  const winManifest = hashFiles(winFiles)
+  const posixManifest = hashFiles(FILES)
+  assert.deepEqual(winManifest.files, posixManifest.files)
+  assert.equal(winManifest.rootHash, posixManifest.rootHash)
+  assert.equal(winManifest.rootHash, EXPECTED_ROOT)
+
+  const card = makeCard()
+  const badWinCard = structuredClone(card)
+  badWinCard.files[0].path = 'src\\a.js'
+  const integrity = verifyCardIntegrity(badWinCard)
+  assert.equal(integrity.ok, false)
+  assert.ok(integrity.reasons.some((r) => r.startsWith('file-path-non-posix:')))  
+})
+
+test('Ed25519 signing and public-key verification work end-to-end with legacy HMAC deprecation flag', () => {
+  const { publicKey, privateKey } = generateEd25519KeyPair()
+  const other = generateEd25519KeyPair()
+  const card = makeCard()
+
+  const sig = signCardEd25519(card, { privateKey, keyId: 'release-2026' })
+  assert.equal(sig.alg, ALG_ED25519)
+  assert.equal(sig.keyId, 'release-2026')
+  const signed = attachSignature(card, sig)
+  assert.equal(isDeprecatedSignatureAlg(signed), false)
+  assert.deepEqual(verifyCard(signed, { publicKey, files: FILES }), { ok: true, reasons: [] })
+
+  // signCard also accepts { privateKey } directly
+  const sigViaSignCard = signCard(card, { privateKey })
+  assert.equal(sigViaSignCard.alg, ALG_ED25519)
+  assert.deepEqual(verifyCard(attachSignature(card, sigViaSignCard), { publicKey }), {
+    ok: true,
+    reasons: [],
+  })
+
+  // Wrong public key or missing public key must fail
+  const wrongKey = verifyCard(signed, { publicKey: other.publicKey })
+  assert.equal(wrongKey.ok, false)
+  assert.ok(wrongKey.reasons.includes('signature-mismatch'))
+
+  const missingKey = verifyCard(signed, {})
+  assert.equal(missingKey.ok, false)
+  assert.ok(missingKey.reasons.includes('publicKey-missing'))
+
+  // Tampered card must fail
+  const tampered = { ...signed, version: '9.9.9' }
+  const tamperedResult = verifyCard(tampered, { publicKey })
+  assert.equal(tamperedResult.ok, false)
+  assert.ok(tamperedResult.reasons.includes('signature-mismatch'))
+
+  // Legacy HMAC cards remain verifiable and flagged as deprecated
+  const legacySigned = attachSignature(card, signCard(card, SECRET))
+  assert.equal(legacySigned.signature.alg, ALG_HMAC)
+  assert.equal(isDeprecatedSignatureAlg(legacySigned), true)
+  assert.deepEqual(verifyCard(legacySigned, SECRET), { ok: true, reasons: [] })
 })

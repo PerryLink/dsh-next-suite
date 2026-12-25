@@ -7,10 +7,21 @@
   "bin": {
     "testatum-attest": "./src/cli.js"
   },
+  "types": "./src/core.d.ts",
   "exports": {
-    ".": "./src/core.js",
+    ".": {
+      "types": "./src/core.d.ts",
+      "default": "./src/core.js"
+    },
     "./cli": "./src/cli.js",
-    "./provenance": "./src/provenance.js"
+    "./provenance": {
+      "types": "./src/provenance.d.ts",
+      "default": "./src/provenance.js"
+    },
+    "./sigstore": {
+      "types": "./src/sigstore.d.ts",
+      "default": "./src/sigstore.js"
+    }
   },
   "files": [
     "src",

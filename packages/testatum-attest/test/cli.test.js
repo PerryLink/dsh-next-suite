@@ -1,9 +1,9 @@
 import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createCard } from '../src/core.js'
 
@@ -18,6 +18,11 @@ const FILES = [
 ]
 
 const dir = await mkdtemp(join(tmpdir(), 'testatum-attest-cli-'))
+for (const file of FILES) {
+  const full = join(dir, file.path)
+  await mkdir(dirname(full), { recursive: true })
+  await writeFile(full, file.content, 'utf8')
+}
 after(async () => {
   await rm(dir, { recursive: true, force: true })
 })
@@ -340,4 +345,45 @@ test('CLI refuses to sign or revoke a card that fails integrity checks', async (
   assert.equal(noReason.code, 2)
   assert.match(noReason.stderr, /--reason/)
   assertNoSecret(noReason)
+})
+
+test('CLI verify checks on-disk files by default and fails non-zero on disk tampering', async () => {
+  const artifactDir = await mkdtemp(join(tmpdir(), 'testatum-attest-disk-'))
+  try {
+    for (const file of FILES) {
+      const full = join(artifactDir, file.path)
+      await mkdir(dirname(full), { recursive: true })
+      await writeFile(full, file.content, 'utf8')
+    }
+    const cardPath = join(artifactDir, 'card.json')
+    const signedPath = join(artifactDir, 'signed.json')
+    await writeFile(cardPath, `${JSON.stringify(fixtureCard(), null, 2)}\n`, 'utf8')
+
+    const signRes = await run(['sign', cardPath, '--out', signedPath], { env: KEY_ENV, cwd: artifactDir })
+    assert.equal(signRes.code, 0)
+
+    const cleanVerify = await run(['verify', signedPath, '--json'], { env: KEY_ENV, cwd: artifactDir })
+    assert.equal(cleanVerify.code, 0)
+    const cleanSummary = JSON.parse(cleanVerify.stdout)
+    assert.equal(cleanSummary.ok, true)
+    assert.equal(cleanSummary.diskVerified, true)
+
+    // Tamper with an on-disk file after signing (TOCTOU attack)
+    await writeFile(join(artifactDir, 'dist/index.js'), 'export default 999 // tampered\n', 'utf8')
+    const tamperedVerify = await run(['verify', signedPath, '--json'], { env: KEY_ENV, cwd: artifactDir })
+    assert.equal(tamperedVerify.code, 1)
+    const tamperedSummary = JSON.parse(tamperedVerify.stdout)
+    assert.equal(tamperedSummary.ok, false)
+    assert.equal(tamperedSummary.diskVerified, true)
+    assert.ok(tamperedSummary.reasons.includes('file-mismatch:dist/index.js'))
+
+    // Explicit --card-only skips on-disk verification
+    const cardOnly = await run(['verify', signedPath, '--card-only', '--json'], { env: KEY_ENV, cwd: artifactDir })
+    assert.equal(cardOnly.code, 0)
+    const cardOnlySummary = JSON.parse(cardOnly.stdout)
+    assert.equal(cardOnlySummary.ok, true)
+    assert.equal(cardOnlySummary.diskVerified, false)
+  } finally {
+    await rm(artifactDir, { recursive: true, force: true })
+  }
 })
