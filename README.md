@@ -1,53 +1,53 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-next-suite-hero-en-dark.webp">
-  <img src="docs/assets/dsh-next-suite-hero-en-light.webp" width="100%" alt="dsh-next-suite: eight small tools in one trust chain — dsh-capdiff compares declared capabilities with imports, testatum-attest signs a trust card, dsh-supply-watch checks npm lookalikes — and the local gates below report 342 tests passing, 2/2 dojo labs, both benchmark corpora and a valid 64-entity atlas">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-next-suite-hero-zh-dark.webp">
+  <img src="docs/assets/dsh-next-suite-hero-zh-light.webp" width="100%" alt="dsh-next-suite 配图：八个小工具连成一条信任链——dsh-capdiff 对照声明能力与 import，testatum-attest 签发信任卡，dsh-supply-watch 离线查 npm 名称仿冒；下方是本地门禁的真实结果：342 个测试全过、2/2 dojo 实验、两套基准语料，以及 64 条生态图谱校验通过">
 </picture>
 
 # dsh-next-suite
 
-**Eight small, composable tools for the DeepSeek Harness / Cordis / agent-plugin ecosystem — plugin trust, Cordis developer experience, and one domain-data check.**
+**八个可组合的小工具，面向 DeepSeek Harness / Cordis / agent-plugin 生态 —— 插件信任、Cordis 开发体验，以及一个领域数据检查。**
 
-*Seven CLIs and one library, pure ESM with no build step and offline tests; five local gates are the evidence quoted below. Plus three non-code artifacts: a dojo, an ecosystem atlas and a credential plan.*
+*七个 CLI 加一个库，纯 ESM、无构建步骤、测试离线；五条本地门禁是下文引用的证据。另有三份非代码产出：一个 dojo、一份生态图谱和一份凭据计划。*
 
-English · [简体中文](README-zh.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
+[English](README.md) · 简体中文 · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24.9-brightgreen.svg)]()
 [![CI](https://github.com/PerryLink/dsh-next-suite/actions/workflows/ci.yml/badge.svg)](https://github.com/PerryLink/dsh-next-suite/actions/workflows/ci.yml)
 
-[Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+[安全](SECURITY.md) · [贡献](CONTRIBUTING.md) · [更新日志](CHANGELOG.md)
 
 </div>
 
 ---
 
-> **Community project. Not affiliated with, sponsored by, or endorsed by DeepSeek.**
-> Apache-2.0. No SLA, no warranty. Early MVP, published as `0.2.5` on npm (2026-11-19).
+> **社区项目，与 DeepSeek 无隶属关系，未获其赞助或背书。**
+> Apache-2.0，无 SLA、无担保。早期 MVP，已在 npm 发布 `0.2.5`（2026-11-19）。
 
-This suite is deliberately **not** another set of governance packages. It targets the gaps left after [`dsh-os-suite`](../dsh-os-suite/): plugin trust, Cordis developer experience, and a domain-data check.
+本套件刻意**不做**又一套治理包。它补的是 [`dsh-os-suite`](../dsh-os-suite/) 之后留下的缺口：插件信任、Cordis 开发体验，以及一个领域数据检查。
 
-## Packages
+## 包
 
-| Package | Type | One-liner |
+| 包 | 类型 | 一句话 |
 |---|---|---|
-| [`dsh-capdiff`](packages/dsh-capdiff/) | CLI | Declared `dsh.capabilities` vs actual imports in plugin code; SARIF + suggested manifest. |
-| [`testatum-attest`](packages/testatum-attest/) | CLI | Trust card for plugin artifacts: content hashes, HMAC signature, revocation, offline verify. |
-| [`dsh-supply-watch`](packages/dsh-supply-watch/) | CLI | Offline typosquat / lookalike / version-anomaly checks for npm names. |
-| [`cordis-hmr-doctor`](packages/cordis-hmr-doctor/) | CLI | Parse Cordis HMR logs (`settled` / `aborted` / `skipped`) and explain what happened. |
-| [`cordis-migrate`](packages/cordis-migrate/) | CLI | Cordis 3→4 migration rule engine: scan, dry-run, explicit `--write`. |
-| [`cordis-testkit`](packages/cordis-testkit/) | library | Mock Cordis context plus effect/listener leak assertions. |
-| [`dsh-xbrl`](packages/dsh-xbrl/) | CLI | Offline XBRL fact reconciliation and restatement diff. |
-| [`dsh-upgrade-atlas`](packages/dsh-upgrade-atlas/) | CLI/data | Curated DSH upgrade breakpoints: query and render Markdown. |
+| [`dsh-capdiff`](packages/dsh-capdiff/) | CLI | 对照插件代码里真实的 import 与声明的 `dsh.capabilities`；输出 SARIF 与建议的 manifest。 |
+| [`testatum-attest`](packages/testatum-attest/) | CLI | 给插件产物发信任卡：内容哈希、HMAC 签名、撤销列表、离线验签。 |
+| [`dsh-supply-watch`](packages/dsh-supply-watch/) | CLI | 离线检查 npm 名称仿冒、近似名与版本异常。 |
+| [`cordis-hmr-doctor`](packages/cordis-hmr-doctor/) | CLI | 解析 Cordis HMR 日志（`settled` / `aborted` / `skipped`），解释发生了什么。 |
+| [`cordis-migrate`](packages/cordis-migrate/) | CLI | Cordis 3→4 迁移规则引擎：扫描、dry-run、显式 `--write`。 |
+| [`cordis-testkit`](packages/cordis-testkit/) | library | Mock Cordis context，加上 effect/listener 泄漏断言。 |
+| [`dsh-xbrl`](packages/dsh-xbrl/) | CLI | 离线的 XBRL 事实勾稽与重述差异比较。 |
+| [`dsh-upgrade-atlas`](packages/dsh-upgrade-atlas/) | CLI/data | 经过整理的 DSH 升级断点：查询并渲染 Markdown。 |
 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-next-suite-flow-v5-dark.svg">
-  <img src="docs/assets/dsh-next-suite-flow-v5-light.svg" width="100%" alt="dsh-next-suite structure: eight packages in three groups — plugin trust (dsh-capdiff, testatum-attest, dsh-supply-watch), Cordis developer experience (cordis-hmr-doctor, cordis-migrate, cordis-testkit) and data (dsh-xbrl, dsh-upgrade-atlas) — feeding five local gates: npm test, dojo, bench, atlas and hcb validation; findings are leads, not verdicts">
+  <img src="docs/assets/dsh-next-suite-flow-v5-light.svg" width="100%" alt="dsh-next-suite 结构图：八个包分成三组——插件信任（dsh-capdiff、testatum-attest、dsh-supply-watch）、Cordis 开发体验（cordis-hmr-doctor、cordis-migrate、cordis-testkit）与数据（dsh-xbrl、dsh-upgrade-atlas）——汇入五条本地门禁：npm test、dojo、bench、atlas 与 hcb 校验；findings 只是线索，不是结论">
 </picture>
 
-*Structure: three groups — trust, Cordis DX and data — each package a CLI or a library, and one shared set of five offline gates. `findings[]` from capdiff and supply-watch are static leads a reviewer confirms; testatum verifies a signed card offline. The token labels inside the diagram are the real package, gate and directory names, so the same picture serves all five languages.*
+*结构：三组 —— 信任、Cordis DX、数据 —— 每个包是一个 CLI 或一个库，出口是同一套五条离线门禁。capdiff 与 supply-watch 的 `findings[]` 是待人复核的静态线索，testatum 的信任卡离线验签；图内只有真实的包名、门禁命令与目录名，五语共用同一张结构图。*
 
 ## npm
 
@@ -60,31 +60,31 @@ This suite is deliberately **not** another set of governance packages. It target
 - [dsh-xbrl](https://www.npmjs.com/package/dsh-xbrl)
 - [dsh-upgrade-atlas](https://www.npmjs.com/package/dsh-upgrade-atlas)
 
-## Non-code artifacts
+## 非代码产出
 
-- [`CREDENTIALS.md`](CREDENTIALS.md) — 90-day credential plan (DOI, OpenSSF badge, FSE'27, IETF/W3C, 职称). No fabricated results.
-- [`DOJO.md`](DOJO.md) — two hands-on labs: Hello Plugin and Governance Lab, with acceptance criteria.
-- [`ECOSYSTEM-ATLAS.md`](ECOSYSTEM-ATLAS.md) — 64-entity ecosystem atlas (JSON: [`data/ecosystem-atlas.json`](data/ecosystem-atlas.json)), not an exhaustive directory; validate with `npm run validate:atlas`.
-- [`data/hcb/`](data/hcb/) — HCB host-service **seed** dataset, **36 rows** (6 packages × three versions: two 0.1.x-era seed versions + a `0.2.4` snapshot, each on Node `22.19.0`/`24.22.1`, host DSH `0.2.2-rc.3`). This is a point-in-time seed, **not** the HCB DOI dataset; the canonical dataset is [`PerryLink/dsh-hcb`](https://github.com/PerryLink/dsh-hcb). `host_supported` marks Node versions outside the host's `engines.node` range (their install/dump cells are `unsupported`), and `not-tested` marks checks without evidence. Validate with `npm run validate:hcb`.
+- [`CREDENTIALS.md`](CREDENTIALS.md) —— 90 天凭据计划（DOI、OpenSSF 徽章、FSE'27、IETF/W3C、职称）。不捏造任何结果。
+- [`DOJO.md`](DOJO.md) —— 两个动手实验：Hello Plugin 与 Governance Lab，各带验收标准。
+- [`ECOSYSTEM-ATLAS.md`](ECOSYSTEM-ATLAS.md) —— 64 条实体的生态图谱（JSON：[`data/ecosystem-atlas.json`](data/ecosystem-atlas.json)），不是穷尽目录；用 `npm run validate:atlas` 校验。
+- [`data/hcb/`](data/hcb/) —— HCB 宿主服务**种子**数据集，**36 行**（6 个包 × 三个版本：两个 0.1.x 时代种子版本 + 一个 `0.2.4` 快照，各自在 Node `22.19.0`/`24.22.1`、宿主 DSH `0.2.2-rc.3` 上）。这是某个时间点的种子，**不是** HCB DOI 数据集；权威数据集是 [`PerryLink/dsh-hcb`](https://github.com/PerryLink/dsh-hcb)。`host_supported` 标出宿主 `engines.node` 范围之外的 Node 版本（其 install/dump 单元格记为 `unsupported`），`not-tested` 标出没有证据的检查。用 `npm run validate:hcb` 校验。
 
-## Status (2026-11-15)
+## 状态（2026-11-15）
 
-- **342/342 tests** across the eight packages (`npm test`; template is outside `packages/`).
-- **Branch protection**: `main` requires a PR, the CI/CodeQL checks, and an up-to-date branch; force pushes and deletion are blocked.
-- **Release provenance**: published GitHub releases carry a `.intoto.jsonl` asset generated from npm attestations (manually for `v0.2.4`+, automatically for future releases via `.github/workflows/release-provenance.yml`).
-- **Release auth**: npm Trusted Publishing (OIDC), verified by the `v0.2.5` release; the legacy `NPM_TOKEN` secret has been removed. Steps/history: [`docs/trusted-publishing.md`](docs/trusted-publishing.md).
-- **Coverage gate**: lines 85% / functions 80% / branches 70% (`npm run test:coverage`).
-- **20 `src/*.js` files** pass `node --check`.
-- **Data**: the local HCB seed has **36 rows** (6 packages × three versions: two 0.1.x-era seed versions + a `0.2.4` snapshot, on Node `22.19.0`/`24.22.1`; Node 22 rows are `host_supported=false` with install/dump `unsupported`) and is not the DOI dataset (canonical: [`dsh-hcb`](https://github.com/PerryLink/dsh-hcb)); the upgrade atlas has **50 entries**, **49** with a concrete `to` release and **1** marked `target unknown`.
-- **8/8 names** were verified free before publish (npm E404, GitHub 0); all are now published under this project.
-- **Pre-release audit**: [`AUDIT.md`](AUDIT.md) (historical, 0.1.x); contract fixes tracked in `CONTRACT-FIX.md`.
-- **Published**: all eight packages at `0.2.5` on npm (2026-11-19); GitHub repo and `v0.2.5` release.
+- **342/342 个测试**（`npm test`）覆盖八个包；模板不在 `packages/` 内。
+- **分支保护**：`main` 要求 PR、CI/CodeQL 检查，且分支保持最新；禁止 force push 与删除。
+- **发布溯源**：已发布的 GitHub release 带一个由 npm attestation 生成的 `.intoto.jsonl` 资产（`v0.2.4`+ 为手工，之后由 `.github/workflows/release-provenance.yml` 自动生成）。
+- **发布认证**：npm Trusted Publishing（OIDC），已由 `v0.2.5` 发布验证；旧的 `NPM_TOKEN` secret 已移除。步骤/历史：[`docs/trusted-publishing.md`](docs/trusted-publishing.md)。
+- **覆盖率门禁**：lines 85% / functions 80% / branches 70%（`npm run test:coverage`）。
+- **20 个 `src/*.js` 文件**通过 `node --check`。
+- **数据**：本地 HCB 种子有 **36 行**（6 个包 × 三个版本：两个 0.1.x 时代种子版本 + 一个 `0.2.4` 快照，在 Node `22.19.0`/`24.22.1` 上；Node 22 行是 `host_supported=false`，install/dump 记为 `unsupported`），不是 DOI 数据集（权威：[`dsh-hcb`](https://github.com/PerryLink/dsh-hcb)）；升级图谱有 **50 条**，其中 **49** 条带具体 `to` 版本，**1** 条标为 `target unknown`。
+- **8/8 个名字**发布前核实可用（npm E404、GitHub 0）；现在都已在本项目下发布。
+- **发布前审计**：[`AUDIT.md`](AUDIT.md)（历史，0.1.x）；契约修复记录在 `CONTRACT-FIX.md`。
+- **已发布**：八个包全部在 npm 上为 `0.2.5`（2026-11-19）；GitHub 仓库与 `v0.2.5` release 已就绪。
 
-## Quick start
+## 快速开始
 
-![dsh-next-suite local gates: the real dojo run with 2/2 labs passing, the two benchmark runners' real output (capdiff 17 synthetic + 17 real fixtures; supply-watch 20 known / 30 variants / 50 legit), and validation of the 64-entry ecosystem atlas](docs/assets/dsh-next-suite-demo.gif)
+![dsh-next-suite 本地门禁：dojo 的真实运行 2/2 实验通过、两条基准 runner 的真实输出（capdiff 17 个手写 + 17 个真实语料；supply-watch 20 known / 30 variants / 50 legit）、以及 64 条生态图谱的校验](docs/assets/dsh-next-suite-demo.gif)
 
-*Animated: real stdout of `npm test` (TAP reporter summary), `npm run dojo` and `npm run bench` on 2026-11-21 (Node v24.22.1). The test summary goes through Node's TAP reporter so every line is plain ASCII; benchmark numbers describe the two curated corpora only.*
+*动图是 2026-11-21 在本机真实运行的 `npm test`（TAP reporter 汇总）、`npm run dojo` 与 `npm run bench` 输出（Node v24.22.1）。测试汇总通过 Node 的 TAP reporter 输出，因此每一行都是纯 ASCII；基准数字只描述这两套人工挑选的语料。*
 
 
 ```sh
@@ -94,14 +94,14 @@ node packages/dsh-capdiff/src/cli.js --help
 node packages/dsh-xbrl/src/cli.js check facts.json
 ```
 
-## Design rules
+## 设计规则
 
-- Pure ESM JavaScript + JSDoc, no build; Node `^22.19.0 || >=24.9.0`.
-- `src/core.js` imports no third-party packages; tests run offline.
-- CLIs are thin: parse args, call core, print. `--json` returns an object envelope.
-- No network, no secrets, no destructive writes by default (`cordis-migrate` defaults to dry-run).
-- Each README states what the tool is **not**.
+- 纯 ESM JavaScript + JSDoc，无构建步骤；Node `^22.19.0 || >=24.9.0`。
+- `src/core.js` 不 import 任何第三方包；测试离线运行。
+- CLI 很薄：解析参数、调用 core、打印。`--json` 返回一个对象信封。
+- 默认不联网、不碰密钥、不做破坏性写入（`cordis-migrate` 默认 dry-run）。
+- 每个 README 都写明这个工具**不是**什么。
 
-## License
+## 许可证
 
-Apache-2.0.
+Apache-2.0。
