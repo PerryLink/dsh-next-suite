@@ -217,7 +217,8 @@ function formatNames(names) {
  */
 export class MockContext {
   constructor() {
-    /** @type {MockContextState} */
+    const controller = new AbortController()
+    /** @type {MockContextState & { controller: AbortController, fiber: { uid: number, signal: AbortSignal, task: <T>(p: PromiseLike<T>) => PromiseLike<T> } }} */
     this[STATE] = {
       listeners: [],
       effects: [],
@@ -226,7 +227,19 @@ export class MockContext {
       store: new Map(),
       disposed: false,
       sequence: 0,
+      controller,
+      fiber: Object.freeze({
+        uid: 1,
+        signal: controller.signal,
+        /** @template T @param {PromiseLike<T>} promise @returns {PromiseLike<T>} */
+        task: (promise) => promise,
+      }),
     }
+  }
+
+  /** Cordis 4.x compatible fiber handle (`uid`, `signal`, `task`); `signal` aborts on `dispose()`. */
+  get fiber() {
+    return stateOf(this).fiber
   }
 
   /** @returns {boolean} */
@@ -463,6 +476,7 @@ export class MockContext {
     const state = stateOf(this)
     if (state.disposed) return
     state.disposed = true
+    state.controller?.abort?.()
 
     /** @type {unknown[]} */
     const errors = []
