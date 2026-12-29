@@ -37,7 +37,7 @@
 |---|---|---|
 | `data/matrix.json` | 143 行插件兼容矩阵；含 `standards`、`evidence`、`risk`、`gate` | 必须 |
 | `data/hosts.json` | 39 个 DSH release 的 tag → version → date | 必须 |
-| `data/roster.json` | 112 个 dsh-kit 家族包 + external 的规范名单 | 必须 |
+| `data/roster.json` | 112 个 perrylink-dsh-kit 家族包 + external 的规范名单 | 必须 |
 | `data/coverage.json` | 对 roster 的覆盖结果 | 必须 |
 | `data/tracks.json` | ENTRY / FLOW / BOOST 各状态计数 | 必须 |
 | `data/capabilities.json` | capability / risk 聚合 | 必须 |
@@ -234,7 +234,7 @@ Files include the matrix (JSON), host list, roster, coverage, track counts, capa
 | 文件 | 说明 |
 |---|---|
 | `data/hosts.json` | 39 个 DSH release：tag、version、date；矩阵只取最近 10 个 |
-| `data/roster.json` | 112 个 dsh-kit 家族包（34 mainline-default / 53 opt-in / 10 catalog-only / 15 domain）+ external |
+| `data/roster.json` | 112 个 perrylink-dsh-kit 家族包（34 mainline-default / 53 opt-in / 10 catalog-only / 15 domain）+ external |
 | `data/coverage.json` | roster 覆盖率（112/112 family + 31 external） |
 | `data/tracks.json` | 三轨计数与 gate 计数 |
 | `data/capabilities.json` | capability 到 risk 的聚合 |
