@@ -96,7 +96,7 @@ node packages/dsh-xbrl/src/cli.js check facts.json
 
 ## 设计规则
 
-- 纯 ESM JavaScript + JSDoc，无构建步骤；Node `^22.19.0 || >=24.9.0`。
+- 纯 ESM JavaScript + JSDoc，无构建步骤；Node `^24.22.3 || >=26.13.1`。
 - `src/core.js` 不 import 任何第三方包；测试离线运行。
 - CLI 很薄：解析参数、调用 core、打印。`--json` 返回一个对象信封。
 - 默认不联网、不碰密钥、不做破坏性写入（`cordis-migrate` 默认 dry-run）。

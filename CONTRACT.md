@@ -18,7 +18,7 @@
 
 ## 约定
 
-- 纯 ESM JavaScript + JSDoc，无构建；Node `^22.19.0 || >=24.9.0`。
+- 纯 ESM JavaScript + JSDoc，无构建；Node `^24.22.3 || >=26.13.1`。
 - `src/core.js` 不 import 任何第三方包，测试可离线跑。
 - `src/cli.js` 只做参数解析/IO，业务调 core；必须支持 `--help` 与 `--json`（适用时）。
 - 测试用 `node:test`，每个包至少 8 个断言场景。

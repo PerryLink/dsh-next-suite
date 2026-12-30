@@ -36,6 +36,21 @@ test('analyzeSource falls back when acorn is not installed', async (t) => {
   })
   await writeFile(join(dir, 'package.json'), JSON.stringify({ type: 'module' }))
   await writeFile(
+    join(dir, 'block-acorn.mjs'),
+    [
+      "import Module from 'node:module'",
+      'const origResolve = Module._resolveFilename',
+      'Module._resolveFilename = function (request, ...rest) {',
+      "  if (request === 'acorn' || request.startsWith('acorn/')) {",
+      "    const err = new Error(\"Cannot find module 'acorn'\")",
+      "    err.code = 'MODULE_NOT_FOUND'",
+      '    throw err',
+      '  }',
+      '  return origResolve.call(this, request, ...rest)',
+      '}',
+    ].join('\n'),
+  )
+  await writeFile(
     join(dir, 'probe.mjs'),
     [
       "import { analyzeSource } from './src/core.js'",
@@ -53,8 +68,9 @@ test('analyzeSource falls back when acorn is not installed', async (t) => {
   )
 
   const output = await new Promise((resolvePromise, reject) => {
-    const child = spawn(process.execPath, ['probe.mjs'], {
+    const child = spawn(process.execPath, ['--import', './block-acorn.mjs', 'probe.mjs'], {
       cwd: dir,
+      env: { ...process.env, NODE_PATH: '' },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let stdout = ''

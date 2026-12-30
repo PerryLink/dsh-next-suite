@@ -374,7 +374,7 @@ export const RULES = Object.freeze(
       pattern: /\bctx\.set\(/g,
       replacement: 'ctx.provide(',
       description:
-        'v3 的 `ctx.set(name, value)` 会先 `provide(name)` 再写入值并返回 disposer（`ctx.provide` 是 deprecated 别名）；v4 反过来：`provide` 注册并返回 disposer，`set` 只能覆盖已提供服务。新注册可直接替换；若原代码是清理（`set(name, undefined)`）或覆盖语义，必须保留/改写为 v4 的 `set`。',
+        'v3 的 `ctx.set(name, value)` 会先 `provide(name)` 再写入值并返回 disposer（`ctx.provide` 是 deprecated 别名）；v4 反过来：`provide` 注册并返回 disposer，`set` 只能覆盖已提供服务。新注册可直接替换；若原代码是清理（`set(name, undefined)`）或覆盖语义。',
       severity: 'warning',
       evidence:
         'cordis@3.18.1 @cordisjs/core src/reflect.ts:9-12（set 返回 `() => void`，provide 标 “@deprecated use ctx.set() instead”）、:116-148（set 先 provide 再写值）；cordis@4.0.0-rc.13 lib/reflect.d.ts:8-11（provide 注册、set 仅覆盖）。',

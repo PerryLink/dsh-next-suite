@@ -96,7 +96,7 @@ node packages/dsh-xbrl/src/cli.js check facts.json
 
 ## Design rules
 
-- Pure ESM JavaScript + JSDoc, no build; Node `^22.19.0 || >=24.9.0`.
+- Pure ESM JavaScript + JSDoc, no build; Node `^24.22.3 || >=26.13.1`.
 - `src/core.js` imports no third-party packages; tests run offline.
 - CLIs are thin: parse args, call core, print. `--json` returns an object envelope.
 - No network, no secrets, no destructive writes by default (`cordis-migrate` defaults to dry-run).
