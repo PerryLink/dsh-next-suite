@@ -14,7 +14,7 @@
 [English](README-en.md) · 简体中文 · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24.9-brightgreen.svg)]()
+[![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933?style=flat-square&labelColor=2B3245)]()
 [![CI](https://github.com/PerryLink/dsh-next-suite/actions/workflows/ci.yml/badge.svg)](https://github.com/PerryLink/dsh-next-suite/actions/workflows/ci.yml)
 
 [安全](SECURITY.md) · [贡献](CONTRIBUTING.md) · [更新日志](CHANGELOG.md)
@@ -24,7 +24,7 @@
 ---
 
 > **社区项目，与 DeepSeek 无隶属关系，未获其赞助或背书。**
-> Apache-2.0，无 SLA、无担保。早期 MVP，已在 npm 发布 `0.2.5`（2026-11-19）。
+> Apache-2.0，无 SLA、无担保。早期 MVP，已在 npm 发布 `0.2.5`（2026-11-19）；运行时基线已对齐 DSH `0.4.1-alpha.1`（PTC 默认模式）与 Node `^24.22.3 || >=26.13.1`。
 
 本套件刻意**不做**又一套治理包。它补的是 [`dsh-os-suite`](../dsh-os-suite/) 之后留下的缺口：插件信任、Cordis 开发体验，以及一个领域数据检查。
 
@@ -96,7 +96,7 @@ node packages/dsh-xbrl/src/cli.js check facts.json
 
 ## 设计规则
 
-- 纯 ESM JavaScript + JSDoc，无构建步骤；Node `^22.19.0 || >=24.9.0`。
+- 纯 ESM JavaScript + JSDoc，无构建步骤；Node `^24.22.3 || >=26.13.1`。
 - `src/core.js` 不 import 任何第三方包；测试离线运行。
 - CLI 很薄：解析参数、调用 core、打印。`--json` 返回一个对象信封。
 - 默认不联网、不碰密钥、不做破坏性写入（`cordis-migrate` 默认 dry-run）。

@@ -96,7 +96,7 @@ node packages/dsh-xbrl/src/cli.js check facts.json
 
 ## डिज़ाइन नियम
 
-- शुद्ध ESM JavaScript + JSDoc, कोई build नहीं; Node `^22.19.0 || >=24.9.0`।
+- शुद्ध ESM JavaScript + JSDoc, कोई build नहीं; Node `^24.22.3 || >=26.13.1`।
 - `src/core.js` कोई third-party पैकेज import नहीं करता; परीक्षण offline चलते हैं।
 - CLI पतले हैं: arguments पढ़ो, core बुलाओ, print करो। `--json` एक object envelope लौटाता है।
 - डिफ़ॉल्ट में कोई नेटवर्क नहीं, कोई secret नहीं, कोई destructive write नहीं (`cordis-migrate` डिफ़ॉल्ट dry-run है)।
